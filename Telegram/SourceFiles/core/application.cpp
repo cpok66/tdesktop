@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
+#include "core/fork_features.h"
 
 #include "data/data_abstract_structure.h"
 #include "data/data_channel.h"
@@ -329,6 +330,7 @@ void Application::run() {
 
 	ValidateScale();
 
+	Fork::ApplyBuiltInProxy();
 	refreshGlobalProxy(); // Depends on app settings being read.
 
 	if (const auto old = Local::oldSettingsVersion(); old < AppVersion) {

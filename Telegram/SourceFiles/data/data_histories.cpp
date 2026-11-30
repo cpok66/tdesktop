@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_histories.h"
 
+#include "core/fork_features.h"
+
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
 #include "base/random.h"
@@ -775,7 +777,10 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
 			sendReadRequests();
 			finish();
 		};
-		if (const auto channel = history->peer->asChannel()) {
+		if (Fork::GhostMode()) {
+			crl::on_main(&session(), finished);
+			return mtpRequestId(0);
+		} else if (const auto channel = history->peer->asChannel()) {
 			return session().api().request(MTPchannels_ReadHistory(
 				channel->inputChannel(),
 				MTP_int(tillId)

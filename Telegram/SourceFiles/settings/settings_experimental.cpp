@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/settings_experimental.h"
 
+#include "core/fork_features.h"
+
 #include "base/options.h"
 #include "boxes/moderate_messages_box.h"
 #include "chat_helpers/stickers_list_widget.h"
@@ -463,6 +465,7 @@ void SetupExperimental(
 				HistoryView::Controls::kOptionMacCmdReplyImmediately,
 				Ui::kOptionHideAiButton,
 				kForceComposeSearchOneColumn,
+				Fork::kOptionGhostMode,
 			}
 		},
 		{

@@ -37,6 +37,19 @@ if (TDESKTOP_API_ID STREQUAL "0" OR TDESKTOP_API_HASH STREQUAL "")
     " ")
 endif()
 
+# fork: built-in MTProto proxy, passed from CI secrets.
+set(FORK_PROXY_HOST "" CACHE STRING "Built-in MTProto proxy host.")
+set(FORK_PROXY_PORT "0" CACHE STRING "Built-in MTProto proxy port.")
+set(FORK_PROXY_SECRET "" CACHE STRING "Built-in MTProto proxy secret.")
+if (NOT FORK_PROXY_HOST STREQUAL "")
+    target_compile_definitions(Telegram
+    PRIVATE
+        FORK_PROXY_HOST=${FORK_PROXY_HOST}
+        FORK_PROXY_PORT=${FORK_PROXY_PORT}
+        FORK_PROXY_SECRET=${FORK_PROXY_SECRET}
+    )
+endif()
+
 if (DESKTOP_APP_DISABLE_AUTOUPDATE)
     target_compile_definitions(Telegram PRIVATE TDESKTOP_DISABLE_AUTOUPDATE)
 endif()

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "api/api_updates.h"
 
+#include "core/fork_features.h"
+
 #include "api/api_authorizations.h"
 #include "api/api_chat_participants.h"
 #include "api/api_global_privacy.h"
@@ -1110,11 +1112,11 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 		_lastSetOnline = ms;
 		if (!Core::Quitting()) {
 			_onlineRequest = api().request(MTPaccount_UpdateStatus(
-				MTP_bool(!isOnline)
+				MTP_bool(!isOnline || Fork::GhostMode())
 			)).send();
 		} else {
 			_onlineRequest = api().request(MTPaccount_UpdateStatus(
-				MTP_bool(!isOnline)
+				MTP_bool(!isOnline || Fork::GhostMode())
 			)).done([=] {
 				Core::App().quitPreventFinished();
 			}).fail([=] {

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "api/api_send_progress.h"
 
+#include "core/fork_features.h"
+
 #include "apiwrap.h"
 #include "base/unixtime.h"
 #include "data/data_peer.h"
@@ -109,7 +111,7 @@ bool SendProgressManager::updated(const Key &key, bool doing) {
 }
 
 void SendProgressManager::send(const Key &key, int progress) {
-	if (skipRequest(key)) {
+	if (Fork::GhostMode() || skipRequest(key)) {
 		return;
 	}
 	using Type = SendProgressType;

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_stories.h"
 
+#include "core/fork_features.h"
+
 #include "apiwrap.h"
 #include "base/const_string.h"
 #include "base/unixtime.h"
@@ -1451,6 +1453,10 @@ void Stories::sendMarkAsReadRequest(
 		checkQuitPreventFinished();
 	};
 
+	if (Fork::GhostMode()) {
+		crl::on_main(&_owner->session(), finish);
+		return;
+	}
 	const auto api = &_owner->session().api();
 	api->request(MTPstories_ReadStories(
 		peer->input(),
