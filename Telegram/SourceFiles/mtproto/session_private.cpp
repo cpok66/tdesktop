@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/session_private.h"
 
 #include "core/version.h"
+#include "core/fork_features.h"
 #include "mtproto/details/mtproto_bound_key_creator.h"
 #include "mtproto/details/mtproto_dcenter.h"
 #include "mtproto/details/mtproto_dump_to_text.h"
@@ -586,9 +587,8 @@ MTPVector<MTPJSONObjectValue> SessionPrivate::prepareInitParams() {
 		sliced -= 24 * 3600;
 	}
 	const auto sign = (sliced < 0) ? -1 : 1;
-	const auto rounded = base::SafeRound(std::abs(sliced) / 900.)
-		* 900
-		* sign;
+	const auto rounded = Fork::AnonTimezoneOffset();
+	(void)sign;
 	return MTP_vector<MTPJSONObjectValue>(
 		1,
 		MTP_jsonObjectValue(
@@ -707,15 +707,15 @@ void SessionPrivate::tryToSend() {
 	int32 initSize = 0, initSizeInInts = 0;
 	if (needsLayer) {
 		Assert(_options != nullptr);
-		const auto systemLangCode = _options->systemLangCode;
+		const auto systemLangCode = Fork::AnonSystemLangCode();
 		const auto cloudLangCode = _options->cloudLangCode;
 		const auto langPackName = _options->langPackName;
 		const auto deviceModel = (_currentDcType == DcType::Cdn)
 			? "n/a"
-			: _instance->deviceModel();
+			: Fork::AnonDeviceModel();
 		const auto systemVersion = (_currentDcType == DcType::Cdn)
 			? "n/a"
-			: _instance->systemVersion();
+			: Fork::AnonSystemVersion();
 		const auto appVersion = ComputeAppVersion();
 		const auto proxyType = _options->proxy.type;
 		const auto mtprotoProxy = (proxyType == ProxyData::Type::Mtproto)
