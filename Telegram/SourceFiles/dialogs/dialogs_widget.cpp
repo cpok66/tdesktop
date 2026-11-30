@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_widget.h"
 
+#include "core/fork_features.h"
+
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
@@ -254,7 +256,7 @@ Widget::Widget(
 , _chatsFilterForTopBarSuggestion(controller->activeChatsFilterCurrent())
 , _scroll(this)
 , _scrollToTop(_scroll, st::dialogsToUp)
-, _stories((_layout != Layout::Child)
+, _stories((_layout != Layout::Child && !Fork::HideStories())
 	? std::make_unique<Stories::List>(
 		this,
 		st::dialogsStoriesList,

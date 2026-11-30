@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/history_item.h"
 
+#include "core/fork_features.h"
+
 #include "api/api_premium.h"
 #include "api/api_sensitive_content.h"
 #include "api/api_text_entities.h"
@@ -2445,6 +2447,9 @@ void HistoryItem::clearMainView() {
 void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 	if (_isServiceMessage) {
 		return;
+	}
+	Fork::PrepareEdition(this, edition);
+	if (false) {
 	} else if (isTtlCoveredMedia()
 		&& edition.mtpReactions
 		&& !edition.useSameReactions) {

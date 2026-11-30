@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "core/fork_features.h"
+
 #include "apiwrap.h"
 #include "base/event_filter.h"
 #include "base/qt_signal_producer.h"
@@ -804,6 +806,28 @@ void MainMenu::setupMenu() {
 			&_controller->window(),
 			toggle);
 	}, _nightThemeToggle->lifetime());
+
+	addAction(
+		rpl::single(u"Режим призрака"_q),
+		{ &st::menuIconStealth }
+	)->toggleOn(
+		Fork::GhostModeValue()
+	)->toggledChanges(
+	) | rpl::filter([](bool on) {
+		return (on != Fork::GhostMode());
+	}) | rpl::on_next([](bool on) {
+		Fork::SetGhostMode(on);
+	}, _menu->lifetime());
+
+	addAction(
+		rpl::single(u"Проверять текст перед отправкой"_q),
+		{ &st::menuIconFactcheck }
+	)->toggleOn(
+		rpl::single(Fork::ProofreadBeforeSend())
+	)->toggledChanges(
+	) | rpl::on_next([](bool on) {
+		Fork::SetProofreadBeforeSend(on);
+	}, _menu->lifetime());
 
 	Core::App().settings().systemDarkModeValue(
 	) | rpl::on_next([=](std::optional<bool> darkMode) {

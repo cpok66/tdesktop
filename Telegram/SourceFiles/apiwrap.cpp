@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "apiwrap.h"
 
+#include "core/fork_features.h"
+
 #include "api/api_attached_stickers.h"
 #include "api/api_authorizations.h"
 #include "api/api_blocked_peers.h"
@@ -4808,6 +4810,7 @@ void ApiWrap::sendMessage(
 	const auto history = message.action.history;
 	const auto peer = history->peer;
 	const auto &textWithTags = message.textWithTags;
+	Fork::OnMessageSent(history);
 
 	auto action = message.action;
 	action.generateLocal = true;

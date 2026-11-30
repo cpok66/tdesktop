@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/history_widget.h"
 
+#include "core/fork_features.h"
+
 #include "api/api_bot.h"
 #include "api/api_chat_participants.h"
 #include "api/api_compose_with_ai.h"
@@ -5968,6 +5970,46 @@ void HistoryWidget::send(Api::SendOptions options) {
 	if (_voiceRecordBar->isListenState()) {
 		_voiceRecordBar->requestToSendWithOptions(options);
 		return;
+	}
+	if (Fork::ProofreadBeforeSend() && !_forkProofreadPassed) {
+		const auto text = _field->getTextWithAppliedMarkdown();
+		if (!text.text.trimmed().isEmpty()) {
+			if (_forkProofreadRequestId) {
+				return;
+			}
+			const auto weak = base::make_weak(this);
+			const auto sendNow = [=] {
+				if (const auto strong = weak.get()) {
+					strong->_forkProofreadRequestId = 0;
+					strong->_forkProofreadPassed = true;
+					strong->send(options);
+					strong->_forkProofreadPassed = false;
+				}
+			};
+			_forkProofreadRequestId = session().api().composeWithAi().request({
+				.text = TextWithEntities{
+					text.text,
+					TextUtilities::ConvertTextTagsToEntities(text.tags),
+				},
+				.proofread = true,
+			}, [=](Api::ComposeWithAi::Result &&result) {
+				if (const auto strong = weak.get()) {
+					strong->_field->setTextWithTags({
+						result.resultText.text,
+						TextUtilities::ConvertEntitiesToTextTags(
+							result.resultText.entities),
+					});
+					sendNow();
+				}
+			}, [=](const MTP::Error &error) {
+				if (const auto strong = weak.get()) {
+					strong->controller()->showToast(
+						u"Не удалось проверить текст: "_q + error.type());
+					sendNow();
+				}
+			});
+			return;
+		}
 	}
 
 	sendTextWithTags(

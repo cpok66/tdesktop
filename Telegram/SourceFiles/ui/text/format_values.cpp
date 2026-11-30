@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/text/format_values.h"
 
+#include "base/options.h"
 #include "base/unixtime.h"
 #include "countries/countries_instance.h"
 #include "lang/lang_keys.h"
@@ -605,6 +606,8 @@ QString FormatImageSizeText(const QSize &size) {
 QString FormatPhone(QString phone) {
 	if (phone.isEmpty()) {
 		return QString();
+	} else if (base::options::value<bool>("fork-streamer-mode")) {
+		return u"+\u2022\u2022\u2022 \u2022\u2022\u2022 \u2022\u2022 \u2022\u2022"_q;
 	}
 	if (phone.at(0) == '0') {
 		return phone;

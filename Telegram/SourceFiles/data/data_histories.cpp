@@ -778,6 +778,7 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
 			finish();
 		};
 		if (Fork::GhostMode()) {
+			Fork::RememberSkippedRead(history, tillId);
 			crl::on_main(&session(), finished);
 			return mtpRequestId(0);
 		} else if (const auto channel = history->peer->asChannel()) {

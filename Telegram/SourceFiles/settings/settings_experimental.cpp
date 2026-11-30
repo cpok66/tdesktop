@@ -446,6 +446,19 @@ void SetupExperimental(
 	};
 	const auto categories = std::vector<Category>{
 		{
+			u"Fork"_q,
+			{
+				Fork::kOptionGhostMode,
+				Fork::kOptionReadOnReply,
+				Fork::kOptionProofread,
+				Fork::kOptionSaveDeleted,
+				Fork::kOptionSaveEdits,
+				Fork::kOptionHideAds,
+				Fork::kOptionHideStories,
+				Fork::kOptionStreamerMode,
+			}
+		},
+		{
 			u"Chats"_q,
 			{
 				Dialogs::kOptionForumHideChatsList,
@@ -465,7 +478,6 @@ void SetupExperimental(
 				HistoryView::Controls::kOptionMacCmdReplyImmediately,
 				Ui::kOptionHideAiButton,
 				kForceComposeSearchOneColumn,
-				Fork::kOptionGhostMode,
 			}
 		},
 		{

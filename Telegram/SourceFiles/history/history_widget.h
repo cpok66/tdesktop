@@ -865,6 +865,8 @@ private:
 	bool _sentFromScheduledTip = false;
 
 	mtpRequestId _saveEditMsgRequestId = 0;
+	mtpRequestId _forkProofreadRequestId = 0;
+	bool _forkProofreadPassed = false;
 
 	std::unique_ptr<HistoryView::Controls::WebpageProcessor> _preview;
 	Fn<bool(QPainter &p, QRect to)> _previewDrawPreview;
