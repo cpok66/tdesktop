@@ -5,6 +5,7 @@ saving deleted / edited messages, streamer mode and others.
 #include "core/fork_features.h"
 
 #include "apiwrap.h"
+#include "base/random.h"
 #include "base/options.h"
 #include "core/application.h"
 #include "core/core_settings.h"
@@ -14,10 +15,13 @@ saving deleted / edited messages, streamer mode and others.
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_edition.h"
+#include "main/main_account.h"
+#include "main/main_domain.h"
 #include "main/main_session.h"
 #include "mtproto/mtproto_proxy_data.h"
 
 #include <QtCore/QDate>
+#include <QtCore/QMutex>
 
 namespace Fork {
 namespace {
@@ -289,12 +293,98 @@ QString RegistrationDateText(uint64 userId) {
 		+ QString::number(total / 12);
 }
 
+const char kRandomDeviceChoice[] = "?random";
+
+namespace {
+
+QMutex DeviceMutex;
+DevicePreset CurrentDevice;
+bool DeviceApplied = false;
+
+[[nodiscard]] DevicePreset ResolveDevice(const QString &choice) {
+	const auto &list = DevicePresets();
+	if (choice.isEmpty()) {
+		return list.front();
+	} else if (choice == QLatin1String(kRandomDeviceChoice)) {
+		return list[base::RandomIndex(int(list.size()))];
+	}
+	for (const auto &preset : list) {
+		if (preset.model == choice) {
+			return preset;
+		}
+	}
+	return { choice, u"1.0"_q, QString() };
+}
+
+} // namespace
+
+const std::vector<DevicePreset> &DevicePresets() {
+	static const auto result = std::vector<DevicePreset>{
+		{ u"PlayStation 5"_q, u"PS5 System Software 11.00"_q, u"🎮"_q },
+		{ u"PlayStation 2"_q, u"PS2 BIOS 2.30"_q, u"🕹"_q },
+		{ u"Xbox Series X"_q, u"Xbox OS 10.0.26100"_q, u"🟩"_q },
+		{ u"Nintendo Switch 2"_q, u"Horizon 20.1.0"_q, u"🍄"_q },
+		{ u"Steam Deck OLED"_q, u"SteamOS 3.7"_q, u"🎲"_q },
+		{ u"Game Boy Color"_q, u"Nintendo GBC"_q, u"👾"_q },
+		{ u"Tamagotchi"_q, u"Bandai OS 1.0"_q, u"🥚"_q },
+		{ u"Nokia 3310"_q, u"Series 30"_q, u"🧱"_q },
+		{ u"iPhone 2G"_q, u"iPhone OS 1.0"_q, u"📱"_q },
+		{ u"Apple Watch Ultra 3"_q, u"watchOS 26.1"_q, u"⌚"_q },
+		{ u"Samsung Smart Fridge"_q, u"Tizen 7.0"_q, u"🧊"_q },
+		{ u"LG Smart Microwave"_q, u"webOS 6.0"_q, u"🍿"_q },
+		{ u"Xiaomi Smart Kettle"_q, u"HyperOS IoT 2.1"_q, u"🫖"_q },
+		{ u"Smart Toaster"_q, u"ToasterOS 2.0"_q, u"🍞"_q },
+		{ u"Roomba j9+"_q, u"iRobot OS 24.29"_q, u"🧹"_q },
+		{ u"Tesla Model S"_q, u"Tesla OS 2025.44"_q, u"🚗"_q },
+		{ u"Casio fx-991EX"_q, u"ClassWiz 1.0"_q, u"🧮"_q },
+		{ u"Curiosity Rover"_q, u"VxWorks 6.9"_q, u"🚀"_q },
+		{ u"ISS Laptop"_q, u"Debian 12 (Orbit)"_q, u"🛰"_q },
+		{ u"Pentagon Mainframe"_q, u"Classified"_q, u"🕵"_q },
+	};
+	return result;
+}
+
+void ApplyDeviceChoice(const QString &choice) {
+	auto resolved = ResolveDevice(choice);
+	QMutexLocker lock(&DeviceMutex);
+	CurrentDevice = std::move(resolved);
+	DeviceApplied = true;
+}
+
+QString DeviceChoice() {
+	return Core::App().settings().customDeviceModel();
+}
+
+void SetDeviceChoice(const QString &choice) {
+	ApplyDeviceChoice(choice);
+	auto &settings = Core::App().settings();
+	if (settings.customDeviceModel() == choice) {
+		// Same value (e.g. random again) - force the sessions list update.
+		settings.setCustomDeviceModel(choice + ' ');
+	}
+	settings.setCustomDeviceModel(choice);
+	Core::App().saveSettingsDelayed();
+
+	// New connections send the new device in initConnection.
+	for (const auto &[index, account] : Core::App().domain().accounts()) {
+		if (account->sessionExists()) {
+			account->mtp().restart();
+		}
+	}
+}
+
 QString AnonDeviceModel() {
-	return u"PlayStation 5"_q;
+	QMutexLocker lock(&DeviceMutex);
+	return DeviceApplied
+		? CurrentDevice.model
+		: DevicePresets().front().model;
 }
 
 QString AnonSystemVersion() {
-	return u"PS5 System Software 11.00"_q;
+	QMutexLocker lock(&DeviceMutex);
+	return DeviceApplied
+		? CurrentDevice.system
+		: DevicePresets().front().system;
 }
 
 QString AnonSystemLangCode() {

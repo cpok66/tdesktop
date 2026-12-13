@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/core_settings.h"
 
+#include "core/fork_features.h"
+
 #include "base/platform/base_platform_info.h"
 #include "calls/group/calls_group_common.h"
 #include "chat_helpers/spellchecker_locale_ids.h"
@@ -1611,8 +1613,8 @@ void Settings::setThirdColumnWidth(int width) {
 }
 
 QString Settings::deviceModel() const {
-	const auto custom = customDeviceModel();
-	return custom.isEmpty() ? Platform::DeviceModelPretty() : custom;
+	// Fork: show the fake device that is really sent to Telegram.
+	return Fork::AnonDeviceModel();
 }
 
 rpl::producer<QString> Settings::deviceModelChanges() const {

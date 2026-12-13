@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/self_destruction_box.h"
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "core/fork_features.h"
 #include "lang/lang_keys.h"
 #include "lottie/lottie_icon.h"
 #include "main/main_session.h"
@@ -27,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/wrap/padding_wrap.h"
@@ -121,36 +123,95 @@ private:
 };
 
 void RenameBox(not_null<Ui::GenericBox*> box) {
-	box->setTitle(tr::lng_settings_rename_device_title());
+	// Fork: pick a fake device shown in sessions instead of renaming.
+	using Fork::DevicePresets;
+	constexpr auto kRandom = -1;
+	constexpr auto kCustom = -2;
 
-	const auto skip = st::defaultSubsectionTitlePadding.top();
+	box->setTitle(rpl::single(u"Устройство в сессиях"_q));
+	box->setWidth(st::boxWideWidth);
+
+	const auto &presets = DevicePresets();
+	const auto choice = Fork::DeviceChoice();
+	const auto initial = [&] {
+		if (choice.isEmpty()) {
+			return 0;
+		} else if (choice == QLatin1String(Fork::kRandomDeviceChoice)) {
+			return kRandom;
+		}
+		for (auto i = 0; i != int(presets.size()); ++i) {
+			if (presets[i].model == choice) {
+				return i;
+			}
+		}
+		return kCustom;
+	}();
+	const auto group = std::make_shared<Ui::RadiobuttonGroup>(initial);
+
 	box->addRow(
 		object_ptr<Ui::FlatLabel>(
 			box,
-			tr::lng_settings_device_name(),
-			st::defaultSubsectionTitle),
-		st::boxRowPadding + style::margins(0, skip, 0, 0));
+			rpl::single(u"Так твой аккаунт будет подписан у других "
+				"сессий и в «Устройствах». Настоящий ПК Telegram "
+				"не увидит."_q),
+			st::boxLabel),
+		st::boxRowPadding + style::margins(0, 0, 0, st::boxOptionListSkip));
+
+	const auto addOption = [&](int value, const QString &text) {
+		box->addRow(
+			object_ptr<Ui::Radiobutton>(
+				box,
+				group,
+				value,
+				text,
+				st::defaultBoxCheckbox),
+			st::boxRowPadding
+				+ style::margins(0, st::boxOptionListSkip, 0, 0));
+	};
+	addOption(kRandom, u"🎲 Случайное при каждом запуске"_q);
+	for (auto i = 0; i != int(presets.size()); ++i) {
+		addOption(i, presets[i].emoji + ' ' + presets[i].model);
+	}
+	addOption(kCustom, u"✏️ Своё название"_q);
+
 	const auto name = box->addRow(
 		object_ptr<Ui::InputField>(
 			box,
 			st::settingsDeviceName,
-			rpl::single(Platform::DeviceModelPretty()),
-			Core::App().settings().customDeviceModel()),
+			rpl::single(u"Например: Микроволновка бабушки"_q),
+			(initial == kCustom) ? choice : QString()),
 		st::boxRowPadding - style::margins(
 			st::settingsDeviceName.textMargins.left(),
 			0,
 			st::settingsDeviceName.textMargins.right(),
 			0));
 	name->setMaxLength(kMaxDeviceModelLength);
-	box->setFocusCallback([=] {
-		name->setFocusFast();
+	name->focusedChanges(
+	) | rpl::filter(rpl::mappers::_1) | rpl::on_next([=] {
+		group->setValue(kCustom);
+	}, name->lifetime());
+	group->setChangedCallback([=](int value) {
+		if (value == kCustom) {
+			name->setFocusFast();
+		}
 	});
+
 	const auto submit = [=] {
-		const auto result = base::CleanAndSimplify(
-			name->getLastText());
+		const auto value = group->current();
+		auto result = QString();
+		if (value == kRandom) {
+			result = QString::fromLatin1(Fork::kRandomDeviceChoice);
+		} else if (value == kCustom) {
+			result = base::CleanAndSimplify(name->getLastText());
+			if (result.isEmpty()) {
+				name->showError();
+				return;
+			}
+		} else if (value > 0 && value < int(DevicePresets().size())) {
+			result = DevicePresets()[value].model;
+		} // value == 0 -> empty = PlayStation 5 (default).
 		box->closeBox();
-		Core::App().settings().setCustomDeviceModel(result);
-		Core::App().saveSettingsDelayed();
+		Fork::SetDeviceChoice(result);
 	};
 	name->submits() | rpl::on_next(submit, name->lifetime());
 	box->addButton(tr::lng_settings_save(), submit);
@@ -926,7 +987,7 @@ void SessionsContent::Inner::setupContent() {
 		tr::lng_sessions_header());
 	const auto rename = Ui::CreateChild<Ui::LinkButton>(
 		content,
-		tr::lng_settings_rename_device(tr::now),
+		u"Сменить устройство"_q,
 		st::defaultLinkButton);
 	rpl::combine(
 		content->sizeValue(),

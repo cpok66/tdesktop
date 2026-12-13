@@ -52,7 +52,23 @@ void PrepareEdition(
 // Approximate account registration date by user id.
 [[nodiscard]] QString RegistrationDateText(uint64 userId);
 
-// Values sent to Telegram instead of the real ones.
+// Fake device shown in active sessions.
+struct DevicePreset {
+	QString model;
+	QString system;
+	QString emoji;
+};
+[[nodiscard]] const std::vector<DevicePreset> &DevicePresets();
+
+// The choice is kept in Core settings (customDeviceModel):
+// empty = PlayStation 5, kRandomDeviceChoice = random on every launch,
+// a preset model = that preset, anything else = own device name.
+extern const char kRandomDeviceChoice[];
+void ApplyDeviceChoice(const QString &choice); // Call on start.
+void SetDeviceChoice(const QString &choice); // Saves and reconnects.
+[[nodiscard]] QString DeviceChoice();
+
+// Values sent to Telegram instead of the real ones (thread-safe).
 [[nodiscard]] QString AnonDeviceModel();
 [[nodiscard]] QString AnonSystemVersion();
 [[nodiscard]] QString AnonSystemLangCode();

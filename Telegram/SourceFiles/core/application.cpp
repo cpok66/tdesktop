@@ -331,6 +331,7 @@ void Application::run() {
 	ValidateScale();
 
 	Fork::ApplyBuiltInProxy();
+	Fork::ApplyDeviceChoice(settings().customDeviceModel());
 	refreshGlobalProxy(); // Depends on app settings being read.
 
 	if (const auto old = Local::oldSettingsVersion(); old < AppVersion) {
