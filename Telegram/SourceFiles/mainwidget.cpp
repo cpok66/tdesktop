@@ -757,6 +757,14 @@ void MainWidget::textDrop(
 		});
 }
 
+void MainWidget::forkInsertTextAtCursor(const QString &text) {
+	if (_mainSection) {
+		_mainSection->insertTextAtCursor(text);
+	} else {
+		_history->insertTextAtCursor(text);
+	}
+}
+
 bool MainWidget::notify_switchInlineBotButtonReceived(const QString &query, UserData *samePeerBot, MsgId samePeerReplyTo) {
 	if (_mainSection
 		&& _mainSection->notify_switchInlineBotButtonReceived(

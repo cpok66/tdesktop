@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "main/main_domain.h"
 
+#include "core/fork_extras.h"
+
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "core/crash_reports.h"
@@ -555,6 +557,11 @@ void Domain::checkForLastProductionConfig(
 }
 
 void Domain::maybeActivate(not_null<Main::Account*> account) {
+	if (Fork::InterceptAccountActivation(account, crl::guard(account, [=] {
+			maybeActivate(account);
+		}))) {
+		return;
+	}
 	if (Core::App().separateWindowFor(account)) {
 		activate(account);
 	} else {

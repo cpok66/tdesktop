@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_user.h"
 
+#include "core/fork_extras.h"
+
 #include "api/api_credits.h"
 #include "api/api_global_privacy.h"
 #include "api/api_peer_photo.h"
@@ -421,7 +423,10 @@ void UserData::setName(
 			lastName = newLastName;
 		}
 	}
-	const auto newFullName = langFullName(firstName, lastName);
+	const auto localName = Fork::LocalName(this);
+	const auto newFullName = localName.isEmpty()
+		? langFullName(firstName, lastName)
+		: localName;
 	updateNameDelayed(newFullName, newPhoneName, newUsername);
 }
 

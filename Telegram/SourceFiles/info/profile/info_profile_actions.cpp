@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_actions.h"
 
+#include "core/fork_extras.h"
+
 #include "core/fork_features.h"
 
 #include "api/api_blocked_peers.h"
@@ -237,9 +239,19 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 [[nodiscard]] rpl::producer<TextWithEntities> AboutWithAdvancedValue(
 		not_null<PeerData*> peer) {
 
-	return AboutValue(
-		peer
-	) | rpl::map([=](TextWithEntities &&value) {
+	return rpl::combine(
+		AboutValue(peer),
+		rpl::single(rpl::empty) | rpl::then(Fork::ExtrasChanges())
+	) | rpl::map([=](TextWithEntities value, auto) {
+		if (const auto note = Fork::LocalNote(peer); !note.isEmpty()) {
+			if (!value.empty()) {
+				value.append("\n\n");
+			}
+			value.append(Ui::Text::Bold(u"📝 Заметка: "_q));
+			value.append(note);
+		}
+		return value;
+	}) | rpl::map([=](TextWithEntities &&value) {
 		if (ShowPeerIdBelowAbout.value()) {
 			using namespace Ui::Text;
 			if (!value.empty()) {

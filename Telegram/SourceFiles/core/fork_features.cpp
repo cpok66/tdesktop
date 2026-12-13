@@ -141,6 +141,10 @@ bool StreamerMode() {
 	return StreamerModeOption.value();
 }
 
+void SetStreamerMode(bool enabled) {
+	StreamerModeOption.set(enabled);
+}
+
 void RememberSkippedRead(not_null<History*> history, MsgId tillId) {
 	const auto key = SkippedReadKey(
 		&history->session(),

@@ -146,6 +146,8 @@ const auto CommandByName = base::flat_map<QString, Command>{
 	{ u"archive_chat"_q                  , Command::ArchiveChat },
 	{ u"record_round"_q                  , Command::RecordRound },
 	{ u"show_admin_log"_q                , Command::ShowAdminLog },
+	{ u"fork_panic"_q                    , Command::ForkPanic },
+	{ u"fork_toggle_hidden_chats"_q      , Command::ForkToggleHiddenChats },
 	//
 };
 
@@ -526,6 +528,8 @@ void Manager::fillDefaults() {
 	set(u"ctrl+l"_q                  , Command::Lock);
 	set(u"ctrl+m"_q                  , Command::Minimize);
 	set(u"ctrl+q"_q                  , Command::Quit);
+	set(u"ctrl+shift+q"_q            , Command::ForkPanic);
+	set(u"ctrl+shift+h"_q            , Command::ForkToggleHiddenChats);
 	set(u"ctrl+shift+t"_q            , Command::ReopenClosedWindow);
 	set(u"ctrl+shift+w"_q            , Command::CloseOtherWindows);
 

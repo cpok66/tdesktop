@@ -217,6 +217,9 @@ public:
 		const SectionShow &params);
 	void showForum(not_null<Data::Forum*> forum, const SectionShow &params);
 
+	// Fork: put text into the input field of the opened chat.
+	void forkInsertTextAtCursor(const QString &text);
+
 	bool notify_switchInlineBotButtonReceived(const QString &query, UserData *samePeerBot, MsgId samePeerReplyTo);
 
 	using FloatDelegate::floatPlayerAreaUpdated;

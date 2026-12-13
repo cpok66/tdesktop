@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_peer_menu.h"
 
+#include "core/fork_extras.h"
+
 #include "api/api_blocked_peers.h"
 #include "api/api_chat_filters.h"
 #include "api/api_chat_participants.h"
@@ -1958,6 +1960,9 @@ void Filler::fillContextMenuActions() {
 		}
 	}
 	addBanFromChannel();
+	if (_peer && !_topic) {
+		Fork::FillPeerMenu(_controller, _peer, _addAction, true);
+	}
 	addClearHistory();
 	addDeleteChat();
 	addLeaveChat();
@@ -1983,6 +1988,9 @@ void Filler::fillHistoryActions() {
 	addDirectMessages();
 	addExportChat();
 	addTranslate();
+	if (_peer) {
+		Fork::FillPeerMenu(_controller, _peer, _addAction, false);
+	}
 	addReport();
 	addClearHistory();
 	addDeleteChat();

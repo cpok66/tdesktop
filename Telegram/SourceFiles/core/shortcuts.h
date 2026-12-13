@@ -90,6 +90,9 @@ enum class Command {
 
 	ShowAdminLog,
 
+	ForkPanic,
+	ForkToggleHiddenChats,
+
 	SupportReloadTemplates,
 	SupportToggleMuted,
 	SupportScrollToCurrent,

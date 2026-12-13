@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
+#include "core/fork_extras.h"
 #include "core/fork_features.h"
 
 #include "data/data_abstract_structure.h"
@@ -466,6 +467,10 @@ void Application::run() {
 	}
 
 	_lastActivePrimaryWindow->updateIsActiveFocus();
+
+	if (_domain->started()) {
+		Fork::StartAccountLocks();
+	}
 
 	for (const auto &error : Shortcuts::Errors()) {
 		LOG(("Shortcuts Error: %1").arg(error));
@@ -2197,6 +2202,21 @@ void Application::startShortcuts() {
 				return true;
 			}
 			return false;
+		});
+		request->check(Command::ForkPanic) && request->handle([] {
+			Fork::Panic();
+			return true;
+		});
+		request->check(Command::ForkToggleHiddenChats) && request->handle([] {
+			Fork::SetHiddenChatsRevealed(!Fork::HiddenChatsRevealed());
+			if (const auto window = Core::App().activeWindow()) {
+				window->showToast(TextWithEntities{
+					Fork::HiddenChatsRevealed()
+						? u"Скрытые чаты показаны"_q
+						: u"Скрытые чаты спрятаны"_q,
+				});
+			}
+			return true;
 		});
 		request->check(Command::Minimize) && request->handle([=] {
 			return minimizeActiveWindow();

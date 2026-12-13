@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "core/fork_extras.h"
 #include "core/fork_features.h"
 
 #include "apiwrap.h"
@@ -828,6 +829,16 @@ void MainMenu::setupMenu() {
 	) | rpl::on_next([](bool on) {
 		Fork::SetProofreadBeforeSend(on);
 	}, _menu->lifetime());
+
+	{
+		const auto controller = _controller;
+		addAction(
+			rpl::single(u"Пароль на этот аккаунт"_q),
+			{ &st::menuIconLock }
+		)->setClickedCallback([=] {
+			Fork::ShowAccountPasswordBox(controller);
+		});
+	}
 
 	Core::App().settings().systemDarkModeValue(
 	) | rpl::on_next([=](std::optional<bool> darkMode) {

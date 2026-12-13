@@ -662,6 +662,8 @@ PRIVATE
     core/external_control.cpp
     core/external_control.h
     core/file_utilities.cpp
+    core/fork_extras.cpp
+    core/fork_extras.h
     core/fork_features.cpp
     core/fork_features.h
     core/file_utilities.h

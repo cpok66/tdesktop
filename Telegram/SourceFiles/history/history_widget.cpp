@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/history_widget.h"
 
+#include "core/fork_extras.h"
 #include "core/fork_features.h"
 
 #include "api/api_bot.h"
@@ -5971,7 +5972,9 @@ void HistoryWidget::send(Api::SendOptions options) {
 		_voiceRecordBar->requestToSendWithOptions(options);
 		return;
 	}
-	if (Fork::ProofreadBeforeSend() && !_forkProofreadPassed) {
+	const auto forkTranslateTo = Fork::TranslateOutgoingTo(_history->peer);
+	if ((Fork::ProofreadBeforeSend() || !forkTranslateTo.isEmpty())
+		&& !_forkProofreadPassed) {
 		const auto text = _field->getTextWithAppliedMarkdown();
 		if (!text.text.trimmed().isEmpty()) {
 			if (_forkProofreadRequestId) {
@@ -5991,7 +5994,8 @@ void HistoryWidget::send(Api::SendOptions options) {
 					text.text,
 					TextUtilities::ConvertTextTagsToEntities(text.tags),
 				},
-				.proofread = true,
+				.translateToLang = forkTranslateTo,
+				.proofread = Fork::ProofreadBeforeSend(),
 			}, [=](Api::ComposeWithAi::Result &&result) {
 				if (const auto strong = weak.get()) {
 					strong->_field->setTextWithTags({
@@ -6004,7 +6008,10 @@ void HistoryWidget::send(Api::SendOptions options) {
 			}, [=](const MTP::Error &error) {
 				if (const auto strong = weak.get()) {
 					strong->controller()->showToast(
-						u"Не удалось проверить текст: "_q + error.type());
+						(forkTranslateTo.isEmpty()
+							? u"Не удалось проверить текст: "_q
+							: u"Не удалось перевести текст: "_q)
+						+ error.type());
 					sendNow();
 				}
 			});

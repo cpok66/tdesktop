@@ -35,6 +35,7 @@ void SetProofreadBeforeSend(bool enabled);
 [[nodiscard]] bool HideAds();
 [[nodiscard]] bool HideStories();
 [[nodiscard]] bool StreamerMode();
+void SetStreamerMode(bool enabled);
 
 // Ghost mode read receipts: remember what we didn't send
 // and send it when the user writes to the chat.
