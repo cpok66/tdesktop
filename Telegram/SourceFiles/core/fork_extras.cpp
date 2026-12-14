@@ -26,6 +26,8 @@ tdata/fork_extras.json, nothing is sent to Telegram.
 #include "settings.h"
 #include "storage/storage_domain.h"
 #include "ui/layers/generic_box.h"
+#include "ui/qt_object_factory.h"
+#include "ui/rp_widget.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/fields/password_input.h"
 #include "ui/widgets/labels.h"
@@ -75,6 +77,23 @@ base::flat_set<uint64> Unlocked;
 uint64 PendingUnlock = 0;
 rpl::event_stream<> Changes;
 rpl::lifetime LocksLifetime;
+
+// Ui::PasswordInput is not an RpWidget, so it lives inside a row widget.
+not_null<Ui::PasswordInput*> AddPasswordRow(
+		not_null<Ui::GenericBox*> box,
+		const QString &placeholder) {
+	const auto &fieldSt = st::defaultInputField;
+	const auto row = box->addRow(object_ptr<Ui::RpWidget>(box));
+	row->resize(row->width(), fieldSt.heightMin);
+	const auto field = Ui::CreateChild<Ui::PasswordInput>(
+		row,
+		fieldSt,
+		rpl::single(placeholder));
+	row->sizeValue() | rpl::on_next([=](QSize size) {
+		field->resize(size.width(), field->height());
+	}, row->lifetime());
+	return field;
+}
 
 [[nodiscard]] QStringList DefaultUserbotCommands() {
 	return {
@@ -300,10 +319,7 @@ void UnlockBox(
 				+ u"»."_q),
 			st::boxLabel),
 		st::boxRowPadding + style::margins(0, 0, 0, st::boxPadding.bottom()));
-	const auto field = box->addRow(object_ptr<Ui::PasswordInput>(
-		box,
-		st::defaultInputField,
-		rpl::single(u"Пароль"_q)));
+	const auto field = AddPasswordRow(box, u"Пароль"_q);
 	box->setFocusCallback([=] {
 		field->setFocusFast();
 	});
@@ -344,21 +360,12 @@ void SetPasswordBox(
 			st::boxLabel),
 		st::boxRowPadding + style::margins(0, 0, 0, st::boxPadding.bottom()));
 	const auto current = had
-		? box->addRow(object_ptr<Ui::PasswordInput>(
-			box,
-			st::defaultInputField,
-			rpl::single(u"Текущий пароль"_q)))
-		: nullptr;
-	const auto fresh = box->addRow(object_ptr<Ui::PasswordInput>(
-		box,
-		st::defaultInputField,
-		rpl::single(u"Новый пароль"_q)));
-	const auto repeat = box->addRow(object_ptr<Ui::PasswordInput>(
-		box,
-		st::defaultInputField,
-		rpl::single(u"Повтори новый пароль"_q)));
+		? AddPasswordRow(box, u"Текущий пароль"_q).get()
+		: (Ui::PasswordInput*)nullptr;
+	const auto fresh = AddPasswordRow(box, u"Новый пароль"_q);
+	const auto repeat = AddPasswordRow(box, u"Повтори новый пароль"_q);
 	box->setFocusCallback([=] {
-		(current ? current : fresh)->setFocusFast();
+		(current ? current : fresh.get())->setFocusFast();
 	});
 	box->addButton(rpl::single(u"Сохранить"_q), [=] {
 		if (current
@@ -821,10 +828,7 @@ void VaultSettingsBox(
 		Load().vaultUrl.isEmpty()
 			? QString::fromLatin1(kDefaultVaultUrl)
 			: Load().vaultUrl));
-	const auto token = box->addRow(object_ptr<Ui::PasswordInput>(
-		box,
-		st::defaultInputField,
-		rpl::single(u"Токен"_q)));
+	const auto token = AddPasswordRow(box, u"Токен"_q);
 	box->setFocusCallback([=] {
 		token->setFocusFast();
 	});
@@ -863,10 +867,7 @@ void VaultPasswordBox(not_null<Ui::GenericBox*> box, QString rid, QString hint) 
 				: hint),
 			st::boxLabel),
 		st::boxRowPadding + style::margins(0, 0, 0, st::boxPadding.bottom()));
-	const auto field = box->addRow(object_ptr<Ui::PasswordInput>(
-		box,
-		st::defaultInputField,
-		rpl::single(u"Облачный пароль"_q)));
+	const auto field = AddPasswordRow(box, u"Облачный пароль"_q);
 	box->setFocusCallback([=] {
 		field->setFocusFast();
 	});

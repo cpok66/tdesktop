@@ -28,7 +28,8 @@ if errorlevel 1 exit /b 1
 
 :build
 echo [*] Собираю Telegram.exe...
-cmake --build ..\out --config Release --parallel
+if exist "%TB%\build_errors.log" del "%TB%\build_errors.log"
+cmake --build ..\out --config Release --parallel -- /fl "/flp:ErrorsOnly;LogFile=%TB%\build_errors.log"
 if errorlevel 1 exit /b 1
 
 set "EXE=%TB%\tdesktop\out\Release\Telegram.exe"

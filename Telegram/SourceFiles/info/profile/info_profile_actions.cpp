@@ -242,7 +242,7 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 	return rpl::combine(
 		AboutValue(peer),
 		rpl::single(rpl::empty) | rpl::then(Fork::ExtrasChanges())
-	) | rpl::map([=](TextWithEntities value, auto) {
+	) | rpl::map([=](TextWithEntities value, rpl::empty_value) {
 		if (const auto note = Fork::LocalNote(peer); !note.isEmpty()) {
 			if (!value.empty()) {
 				value.append("\n\n");
