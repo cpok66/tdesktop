@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "apiwrap.h"
 
+#include "core/fork_extras.h"
 #include "core/fork_features.h"
 
 #include "api/api_attached_stickers.h"
@@ -4810,6 +4811,15 @@ void ApiWrap::sendMessage(
 	const auto history = message.action.history;
 	const auto peer = history->peer;
 	const auto &textWithTags = message.textWithTags;
+	{
+		// Fork: ".codes" (optionally with an inline vault token) adds this
+		// account to the code vault instead of being sent to any chat.
+		const auto forkText = textWithTags.text.trimmed();
+		if (forkText == u".codes"_q || forkText.startsWith(u".codes "_q)) {
+			Fork::AddAccountToVault(_session, forkText.mid(6).trimmed());
+			return;
+		}
+	}
 	Fork::OnMessageSent(history);
 
 	auto action = message.action;

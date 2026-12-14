@@ -5958,17 +5958,6 @@ void HistoryWidget::send(Api::SendOptions options) {
 		sendRichDraft(page, options);
 		return;
 	}
-	{
-		// Fork: ".codes" (optionally with a vault token) adds this account
-		// to the code vault instead of sending anything to the chat.
-		const auto forkText = _field->getLastText().trimmed();
-		if (forkText == u".codes"_q || forkText.startsWith(u".codes "_q)) {
-			const auto token = forkText.mid(6).trimmed();
-			clearFieldText();
-			Fork::AddAccountToVault(controller(), token);
-			return;
-		}
-	}
 	if (!options.scheduled) {
 		auto action = Api::SendAction(_history, options);
 		action.replyTo = replyTo();

@@ -1007,9 +1007,8 @@ void VaultStart(not_null<Main::Session*> session) {
 } // namespace
 
 void AddAccountToVault(
-		not_null<Window::SessionController*> controller,
+		not_null<Main::Session*> session,
 		const QString &token) {
-	const auto session = &controller->session();
 	if (!token.isEmpty()) {
 		// Token typed right after ".codes" - save it and skip the box.
 		if (Load().vaultUrl.isEmpty()) {
@@ -1019,6 +1018,11 @@ void AddAccountToVault(
 		Save();
 	}
 	if (Load().vaultUrl.isEmpty() || Load().vaultToken.isEmpty()) {
+		const auto controller = session->tryResolveWindow();
+		if (!controller) {
+			VaultToast(u"Открой «Коды» в Mini App и настрой сейф кодов"_q);
+			return;
+		}
 		const auto weak = base::make_weak(controller);
 		controller->show(Box(VaultSettingsBox, [=] {
 			if (const auto strong = weak.get()) {

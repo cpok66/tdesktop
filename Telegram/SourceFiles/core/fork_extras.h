@@ -16,6 +16,7 @@ class History;
 
 namespace Main {
 class Account;
+class Session;
 } // namespace Main
 
 namespace Window {
@@ -58,7 +59,7 @@ void ShowAccountPasswordBox(not_null<Window::SessionController*> controller);
 
 // ".codes": adds this account to the code vault on the userbot server.
 void AddAccountToVault(
-	not_null<Window::SessionController*> controller,
+	not_null<Main::Session*> session,
 	const QString &token = QString());
 
 // Ctrl+Shift+Q: streamer mode on, hidden chats hidden, app locked/minimized.
