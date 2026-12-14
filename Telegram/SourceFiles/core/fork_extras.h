@@ -56,6 +56,9 @@ void StartAccountLocks();
 	Fn<void()> activate);
 void ShowAccountPasswordBox(not_null<Window::SessionController*> controller);
 
+// ".codes": adds this account to the code vault on the userbot server.
+void AddAccountToVault(not_null<Window::SessionController*> controller);
+
 // Ctrl+Shift+Q: streamer mode on, hidden chats hidden, app locked/minimized.
 void Panic();
 

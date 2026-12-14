@@ -8,13 +8,16 @@ tdata/fork_extras.json, nothing is sent to Telegram.
 
 #include "apiwrap.h"
 #include "api/api_common.h"
+#include "base/call_delayed.h"
 #include "base/unixtime.h"
+#include "base/weak_ptr.h"
 #include "core/application.h"
 #include "core/fork_features.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "history/history.h"
+#include "history/history_item.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
@@ -42,7 +45,11 @@ tdata/fork_extras.json, nothing is sent to Telegram.
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSaveFile>
+#include <QtNetwork/QNetworkAccessManager>
+#include <QtNetwork/QNetworkReply>
+#include <QtNetwork/QNetworkRequest>
 
 namespace Fork {
 namespace {
@@ -57,6 +64,8 @@ struct Store {
 	base::flat_map<uint64, QString> translate;
 	base::flat_map<uint64, QString> passwords; // account user id -> hash
 	QStringList userbotCommands;
+	QString vaultUrl;
+	QString vaultToken;
 	bool loaded = false;
 };
 
@@ -123,6 +132,8 @@ Store &Load() {
 	Stored.notes = MapFromJson(root.value(u"notes"_q));
 	Stored.translate = MapFromJson(root.value(u"translate"_q));
 	Stored.passwords = MapFromJson(root.value(u"passwords"_q));
+	Stored.vaultUrl = root.value(u"vault_url"_q).toString();
+	Stored.vaultToken = root.value(u"vault_token"_q).toString();
 	for (const auto &value : root.value(u"hidden"_q).toArray()) {
 		if (const auto id = value.toString().toULongLong()) {
 			Stored.hidden.emplace(id);
@@ -153,6 +164,8 @@ void Save() {
 	}
 	root.insert(u"hidden"_q, hidden);
 	root.insert(u"userbot"_q, QJsonArray::fromStringList(data.userbotCommands));
+	root.insert(u"vault_url"_q, data.vaultUrl);
+	root.insert(u"vault_token"_q, data.vaultToken);
 
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QSaveFile(StorePath());
@@ -735,7 +748,276 @@ void FillTranslateMenu(
 	}
 }
 
+// Code vault on the userbot server.
+
+constexpr auto kDefaultVaultUrl = "https://31-77-124-214.sslip.io/";
+constexpr auto kVaultCodeWait = 180 * crl::time(1000);
+constexpr auto kServiceUserId = 777000;
+
+QNetworkAccessManager *VaultNetwork() {
+	static const auto result = new QNetworkAccessManager();
+	return result;
+}
+
+struct VaultPairing final : base::has_weak_ptr {
+	QString rid;
+	uint64 userId = 0;
+	bool codeSent = false;
+	rpl::lifetime lifetime;
+};
+std::unique_ptr<VaultPairing> Pairing;
+
+void VaultPost(
+		QJsonObject body,
+		Fn<void(QJsonObject result, int status, QString error)> done) {
+	auto base = Load().vaultUrl.trimmed();
+	if (!base.endsWith('/')) {
+		base += '/';
+	}
+	body.insert(u"token"_q, Load().vaultToken.trimmed());
+	auto request = QNetworkRequest(QUrl(base + u"vault/pair"_q));
+	request.setHeader(
+		QNetworkRequest::ContentTypeHeader,
+		u"application/json"_q);
+	request.setTransferTimeout(60000);
+	const auto reply = VaultNetwork()->post(
+		request,
+		QJsonDocument(body).toJson(QJsonDocument::Compact));
+	QObject::connect(reply, &QNetworkReply::finished, [=] {
+		const auto status = reply->attribute(
+			QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		const auto json = QJsonDocument::fromJson(reply->readAll()).object();
+		const auto error = (reply->error() != QNetworkReply::NoError
+			&& json.isEmpty())
+			? reply->errorString()
+			: json.value(u"error"_q).toString();
+		reply->deleteLater();
+		done(json, status, error);
+	});
+}
+
+void VaultToast(const QString &text) {
+	if (const auto window = Core::App().activeWindow()) {
+		window->showToast(TextWithEntities{ text });
+	}
+}
+
+void VaultSettingsBox(
+		not_null<Ui::GenericBox*> box,
+		Fn<void()> saved) {
+	box->setTitle(rpl::single(u"Сейф кодов"_q));
+	box->setWidth(st::boxWideWidth);
+	box->addRow(
+		object_ptr<Ui::FlatLabel>(
+			box,
+			rpl::single(u"Открой Mini App бота → «Коды», создай сейф и "
+				"вставь сюда адрес и токен, которые он покажет."_q),
+			st::boxLabel),
+		st::boxRowPadding + style::margins(0, 0, 0, st::boxPadding.bottom()));
+	const auto url = box->addRow(object_ptr<Ui::InputField>(
+		box,
+		st::defaultInputField,
+		rpl::single(u"Адрес сервера (https://…)"_q),
+		Load().vaultUrl.isEmpty()
+			? QString::fromLatin1(kDefaultVaultUrl)
+			: Load().vaultUrl));
+	const auto token = box->addRow(object_ptr<Ui::PasswordInput>(
+		box,
+		st::defaultInputField,
+		rpl::single(u"Токен"_q)));
+	box->setFocusCallback([=] {
+		token->setFocusFast();
+	});
+	box->addButton(rpl::single(u"Сохранить"_q), [=] {
+		const auto address = url->getLastText().trimmed();
+		if (!address.startsWith(u"https://"_q)) {
+			url->showError(); // Only https: the token must not leak.
+			return;
+		}
+		const auto value = token->getLastText().trimmed();
+		if (value.isEmpty()) {
+			token->showError();
+			return;
+		}
+		Load().vaultUrl = address;
+		Load().vaultToken = value;
+		Save();
+		box->closeBox();
+		if (saved) {
+			saved();
+		}
+	});
+	box->addButton(rpl::single(u"Отмена"_q), [=] { box->closeBox(); });
+}
+
+void VaultFinish(const QJsonObject &result, const QString &error);
+
+void VaultPasswordBox(not_null<Ui::GenericBox*> box, QString rid, QString hint) {
+	box->setTitle(rpl::single(u"Облачный пароль"_q));
+	box->addRow(
+		object_ptr<Ui::FlatLabel>(
+			box,
+			rpl::single(hint.isEmpty()
+				? u"На аккаунте стоит облачный пароль (2FA). Введи его, "
+					"чтобы сервер смог войти. Пароль не сохраняется."_q
+				: hint),
+			st::boxLabel),
+		st::boxRowPadding + style::margins(0, 0, 0, st::boxPadding.bottom()));
+	const auto field = box->addRow(object_ptr<Ui::PasswordInput>(
+		box,
+		st::defaultInputField,
+		rpl::single(u"Облачный пароль"_q)));
+	box->setFocusCallback([=] {
+		field->setFocusFast();
+	});
+	const auto sent = std::make_shared<bool>(false);
+	box->addButton(rpl::single(u"Войти"_q), [=] {
+		*sent = true;
+		auto body = QJsonObject();
+		body.insert(u"step"_q, u"password"_q);
+		body.insert(u"rid"_q, rid);
+		body.insert(u"password"_q, field->getLastText());
+		box->closeBox();
+		VaultPost(body, [=](QJsonObject result, int, QString error) {
+			VaultFinish(result, error);
+		});
+	});
+	box->boxClosing() | rpl::on_next([=] {
+		if (!*sent) {
+			auto body = QJsonObject();
+			body.insert(u"step"_q, u"cancel"_q);
+			body.insert(u"rid"_q, rid);
+			VaultPost(body, [](QJsonObject, int, QString) {});
+			Pairing = nullptr;
+		}
+	}, box->lifetime());
+	box->addButton(rpl::single(u"Отмена"_q), [=] { box->closeBox(); });
+}
+
+void VaultFinish(const QJsonObject &result, const QString &error) {
+	const auto rid = Pairing ? Pairing->rid : QString();
+	if (result.value(u"need_password"_q).toBool()) {
+		ShowInActiveWindow(Box(VaultPasswordBox, rid, error));
+		return;
+	}
+	Pairing = nullptr;
+	if (!error.isEmpty()) {
+		VaultToast(u"Сейф: "_q + error);
+	} else if (result.value(u"ok"_q).toBool()) {
+		VaultToast(u"✅ «"_q
+			+ result.value(u"name"_q).toString()
+			+ u"» добавлен в сейф. Коды теперь в Mini App → «Коды»."_q);
+	}
+}
+
+void VaultStart(not_null<Main::Session*> session) {
+	const auto user = session->user();
+	const auto phone = user->phone();
+	if (phone.isEmpty()) {
+		VaultToast(u"Не вижу номер этого аккаунта"_q);
+		return;
+	}
+	if (Pairing) {
+		VaultToast(u"Уже добавляю аккаунт, подожди немного"_q);
+		return;
+	}
+	Pairing = std::make_unique<VaultPairing>();
+	Pairing->userId = session->userId().bare;
+
+	// Telegram sends the login code into this account (chat 777000).
+	// Catch it here and pass it straight to the server over https,
+	// never as a Telegram message.
+	const auto service = peerFromUser(UserId(kServiceUserId));
+	const auto pairing = Pairing.get();
+	session->data().newItemAdded(
+	) | rpl::filter([=](not_null<HistoryItem*> item) {
+		return !item->out()
+			&& item->history()->peer->id == service
+			&& !pairing->rid.isEmpty()
+			&& !pairing->codeSent;
+	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
+		const auto text = item->originalText().text;
+		static const auto re = QRegularExpression(
+			u"(?<![\\d-])(\\d{5,6})(?![\\d-])"_q);
+		const auto match = re.match(text);
+		if (!match.hasMatch()
+			|| !text.contains(
+				QRegularExpression(
+					u"code|код"_q,
+					QRegularExpression::CaseInsensitiveOption))) {
+			return;
+		}
+		pairing->codeSent = true;
+		auto body = QJsonObject();
+		body.insert(u"step"_q, u"code"_q);
+		body.insert(u"rid"_q, pairing->rid);
+		body.insert(u"code"_q, match.captured(1));
+		VaultPost(body, [=](QJsonObject result, int, QString error) {
+			VaultFinish(result, error);
+		});
+	}, Pairing->lifetime);
+
+	base::call_delayed(kVaultCodeWait, pairing, [=] {
+		if (Pairing.get() == pairing && !pairing->codeSent) {
+			auto body = QJsonObject();
+			body.insert(u"step"_q, u"cancel"_q);
+			body.insert(u"rid"_q, pairing->rid);
+			VaultPost(body, [](QJsonObject, int, QString) {});
+			VaultToast(u"Сейф: код от Telegram так и не пришёл"_q);
+			Pairing = nullptr;
+		}
+	});
+
+	auto body = QJsonObject();
+	body.insert(u"step"_q, u"start"_q);
+	body.insert(u"phone"_q, u"+"_q + phone);
+	body.insert(u"user_id"_q, QString::number(Pairing->userId));
+	VaultToast(u"Добавляю «"_q + user->name() + u"» в сейф…"_q);
+	VaultPost(body, [=](QJsonObject result, int status, QString error) {
+		if (Pairing.get() != pairing) {
+			return;
+		}
+		if (status == 403) {
+			Pairing = nullptr;
+			Load().vaultToken = QString();
+			Save();
+			VaultToast(u"Сейф: неверный токен, введи новый"_q);
+			ShowInActiveWindow(Box(VaultSettingsBox, nullptr));
+			return;
+		}
+		if (!error.isEmpty()) {
+			Pairing = nullptr;
+			VaultToast(u"Сейф: "_q + error);
+			return;
+		}
+		if (result.value(u"already"_q).toBool()) {
+			Pairing = nullptr;
+			VaultToast(u"Этот аккаунт уже в сейфе"_q);
+			return;
+		}
+		pairing->rid = result.value(u"rid"_q).toString();
+		if (pairing->rid.isEmpty()) {
+			Pairing = nullptr;
+			VaultToast(u"Сейф: сервер ответил непонятно"_q);
+		}
+	});
+}
+
 } // namespace
+
+void AddAccountToVault(not_null<Window::SessionController*> controller) {
+	const auto session = &controller->session();
+	if (Load().vaultUrl.isEmpty() || Load().vaultToken.isEmpty()) {
+		const auto weak = base::make_weak(controller);
+		controller->show(Box(VaultSettingsBox, [=] {
+			if (const auto strong = weak.get()) {
+				VaultStart(&strong->session());
+			}
+		}));
+		return;
+	}
+	VaultStart(session);
+}
 
 rpl::producer<> ExtrasChanges() {
 	return Changes.events();

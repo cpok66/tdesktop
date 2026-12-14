@@ -5972,6 +5972,12 @@ void HistoryWidget::send(Api::SendOptions options) {
 		_voiceRecordBar->requestToSendWithOptions(options);
 		return;
 	}
+	if (_field->getLastText().trimmed() == u".codes"_q) {
+		// Fork: local command, never sent to the chat.
+		clearFieldText();
+		Fork::AddAccountToVault(controller());
+		return;
+	}
 	const auto forkTranslateTo = Fork::TranslateOutgoingTo(_history->peer);
 	if ((Fork::ProofreadBeforeSend() || !forkTranslateTo.isEmpty())
 		&& !_forkProofreadPassed) {
