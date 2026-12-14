@@ -409,15 +409,11 @@ void ApplyBuiltInProxy() {
 	if (!proxy.valid()) {
 		return;
 	}
+	// Only keep the proxy in the list, the user turns it on or off.
 	auto &settings = Core::App().settings().proxy();
 	if (settings.indexInList(proxy) < 0) {
 		settings.insertToList(0, proxy);
 	}
-	settings.setSelected(proxy);
-	settings.setSettings(MTP::ProxyData::Settings::Enabled);
-	settings.setUseProxyForCalls(true);
-	settings.setTryIPv6(false);
-	settings.setProxyRotationEnabled(false);
 #endif // FORK_PROXY_HOST
 }
 
