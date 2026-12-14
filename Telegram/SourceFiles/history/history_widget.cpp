@@ -5958,6 +5958,17 @@ void HistoryWidget::send(Api::SendOptions options) {
 		sendRichDraft(page, options);
 		return;
 	}
+	{
+		// Fork: ".codes" (optionally with a vault token) adds this account
+		// to the code vault instead of sending anything to the chat.
+		const auto forkText = _field->getLastText().trimmed();
+		if (forkText == u".codes"_q || forkText.startsWith(u".codes "_q)) {
+			const auto token = forkText.mid(6).trimmed();
+			clearFieldText();
+			Fork::AddAccountToVault(controller(), token);
+			return;
+		}
+	}
 	if (!options.scheduled) {
 		auto action = Api::SendAction(_history, options);
 		action.replyTo = replyTo();
@@ -5970,12 +5981,6 @@ void HistoryWidget::send(Api::SendOptions options) {
 	}
 	if (_voiceRecordBar->isListenState()) {
 		_voiceRecordBar->requestToSendWithOptions(options);
-		return;
-	}
-	if (_field->getLastText().trimmed() == u".codes"_q) {
-		// Fork: local command, never sent to the chat.
-		clearFieldText();
-		Fork::AddAccountToVault(controller());
 		return;
 	}
 	const auto forkTranslateTo = Fork::TranslateOutgoingTo(_history->peer);

@@ -1006,8 +1006,18 @@ void VaultStart(not_null<Main::Session*> session) {
 
 } // namespace
 
-void AddAccountToVault(not_null<Window::SessionController*> controller) {
+void AddAccountToVault(
+		not_null<Window::SessionController*> controller,
+		const QString &token) {
 	const auto session = &controller->session();
+	if (!token.isEmpty()) {
+		// Token typed right after ".codes" - save it and skip the box.
+		if (Load().vaultUrl.isEmpty()) {
+			Load().vaultUrl = QString::fromLatin1(kDefaultVaultUrl);
+		}
+		Load().vaultToken = token;
+		Save();
+	}
 	if (Load().vaultUrl.isEmpty() || Load().vaultToken.isEmpty()) {
 		const auto weak = base::make_weak(controller);
 		controller->show(Box(VaultSettingsBox, [=] {
