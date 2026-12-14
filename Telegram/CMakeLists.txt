@@ -60,6 +60,9 @@ if (WIN32)
         platform/win/windows_quiethours.idl
         platform/win/windows_toastactivator.idl
     )
+    # Fork: the code vault uses QNetworkAccessManager, and static Qt6Network
+    # needs the Windows DNS API.
+    target_link_libraries(Telegram PRIVATE dnsapi)
 endif()
 
 include(cmake/generate_update_keys.cmake)
