@@ -1992,7 +1992,8 @@ win_mac:
 # The wallet-engine patch rewrites those sources, so it is a dependency here.
 # Fork: the umbrella crate reuses wallet-engine's Cargo.lock, because
 # wallet-engine pins serde 1.0.229 that was yanked from crates.io, and cargo
-# only allows a yanked version when a lockfile already has it.
+# only allows a yanked version when a lockfile already has it. wallet-engine
+# is added first, while the lockfile still lists its pinned serde.
 stage('tdesktop_rust', """
 version: 3.""" + tlottieRevision + '.' + walletEngineRevision + """
 depends:patches/wallet-engine.patch
@@ -2018,8 +2019,8 @@ win:
     copy ..\\wallet-engine\\Cargo.lock Cargo.lock
     echo pub use ::tlottie;> src\\lib.rs
     echo pub use ::wallet_engine;>> src\\lib.rs
-    cargo add --path ..\\tlottie --features c-api
     cargo add --path ..\\wallet-engine
+    cargo add --path ..\\tlottie --features c-api
     cargo rustc --lib --release ^
         --crate-type staticlib --crate-type cdylib ^
         %RUST_BUILD_STD% ^
