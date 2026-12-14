@@ -10,7 +10,7 @@ call "%TB%\fork_config.bat"
 
 cd /d "%TB%\tdesktop\Telegram"
 if /i "%~1"=="full" goto :configure
-if not exist "%TB%\tdesktop\out\Telegram.sln" goto :configure
+if not exist "%TB%\tdesktop\out\CMakeCache.txt" goto :configure
 goto :build
 
 :configure
