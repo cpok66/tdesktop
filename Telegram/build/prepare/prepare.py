@@ -1990,6 +1990,9 @@ win_mac:
 # revisions ride in the version for that, and the counter in front of them
 # flushes a cache whose generated source the CI prune had already deleted.
 # The wallet-engine patch rewrites those sources, so it is a dependency here.
+# Fork: the umbrella crate reuses wallet-engine's Cargo.lock, because
+# wallet-engine pins serde 1.0.229 that was yanked from crates.io, and cargo
+# only allows a yanked version when a lockfile already has it.
 stage('tdesktop_rust', """
 version: 3.""" + tlottieRevision + '.' + walletEngineRevision + """
 depends:patches/wallet-engine.patch
@@ -2012,6 +2015,7 @@ winarm:
 win:
     cargo new --lib --vcs none tdesktop_rust
     cd tdesktop_rust
+    copy ..\\wallet-engine\\Cargo.lock Cargo.lock
     echo pub use ::tlottie;> src\\lib.rs
     echo pub use ::wallet_engine;>> src\\lib.rs
     cargo add --path ..\\tlottie --features c-api
