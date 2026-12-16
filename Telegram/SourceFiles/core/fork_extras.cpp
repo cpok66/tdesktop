@@ -768,7 +768,11 @@ QNetworkAccessManager *VaultNetwork() {
 
 struct VaultPairing final : base::has_weak_ptr {
 	QString rid;
+	QString code; // Code that came before the server answered "start".
 	uint64 userId = 0;
+	TimeId started = 0;
+	Fn<bool(not_null<HistoryItem*>)> takeCode;
+	Fn<void()> trySend;
 	bool codeSent = false;
 	rpl::lifetime lifetime;
 };
@@ -930,13 +934,32 @@ void VaultStart(not_null<Main::Session*> session) {
 	// never as a Telegram message.
 	const auto service = peerFromUser(UserId(kServiceUserId));
 	const auto pairing = Pairing.get();
-	session->data().newItemAdded(
-	) | rpl::filter([=](not_null<HistoryItem*> item) {
-		return !item->out()
-			&& item->history()->peer->id == service
-			&& !pairing->rid.isEmpty()
-			&& !pairing->codeSent;
-	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
+	pairing->started = base::unixtime::now();
+
+	// The code often arrives before the server answers "start",
+	// so remember it and send it as soon as both are known.
+	const auto trySend = [=] {
+		if (Pairing.get() != pairing
+			|| pairing->codeSent
+			|| pairing->rid.isEmpty()
+			|| pairing->code.isEmpty()) {
+			return;
+		}
+		pairing->codeSent = true;
+		auto body = QJsonObject();
+		body.insert(u"step"_q, u"code"_q);
+		body.insert(u"rid"_q, pairing->rid);
+		body.insert(u"code"_q, pairing->code);
+		VaultPost(body, [=](QJsonObject result, int, QString error) {
+			VaultFinish(result, error);
+		});
+	};
+	const auto takeCode = [=](not_null<HistoryItem*> item) {
+		if (item->out()
+			|| item->history()->peer->id != service
+			|| item->date() < pairing->started - 5) {
+			return false;
+		}
 		const auto text = item->originalText().text;
 		static const auto re = QRegularExpression(
 			u"(?<![\\d-])(\\d{5,6})(?![\\d-])"_q);
@@ -946,16 +969,20 @@ void VaultStart(not_null<Main::Session*> session) {
 				QRegularExpression(
 					u"code|код"_q,
 					QRegularExpression::CaseInsensitiveOption))) {
-			return;
+			return false;
 		}
-		pairing->codeSent = true;
-		auto body = QJsonObject();
-		body.insert(u"step"_q, u"code"_q);
-		body.insert(u"rid"_q, pairing->rid);
-		body.insert(u"code"_q, match.captured(1));
-		VaultPost(body, [=](QJsonObject result, int, QString error) {
-			VaultFinish(result, error);
-		});
+		pairing->code = match.captured(1);
+		return true;
+	};
+	pairing->takeCode = takeCode;
+	pairing->trySend = trySend;
+	session->data().newItemAdded(
+	) | rpl::filter([=](not_null<HistoryItem*> item) {
+		return !pairing->codeSent;
+	}) | rpl::on_next([=](not_null<HistoryItem*> item) {
+		if (takeCode(item)) {
+			trySend();
+		}
 	}, Pairing->lifetime);
 
 	base::call_delayed(kVaultCodeWait, pairing, [=] {
@@ -1000,7 +1027,17 @@ void VaultStart(not_null<Main::Session*> session) {
 		if (pairing->rid.isEmpty()) {
 			Pairing = nullptr;
 			VaultToast(u"Сейф: сервер ответил непонятно"_q);
+			return;
 		}
+		// Maybe the code is already in the chat with Telegram.
+		if (pairing->code.isEmpty()) {
+			if (const auto history = session->data().historyLoaded(service)) {
+				if (const auto last = history->lastMessage()) {
+					pairing->takeCode(last);
+				}
+			}
+		}
+		pairing->trySend();
 	});
 }
 
